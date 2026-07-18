@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Which AI Answered? — Open Source AI Mystery</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0D0D0D; --surface: #161616; --surface2: #1E1E1E;
+      --border: #2A2A2A; --text: #F0F0F0; --muted: #666666;
+      --accent: #7C6AF7; --accent2: #A89EFB; --teal: #06D6A0;
+      --radius: 12px;
+    }
+    body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; min-height: 100vh; padding: 40px 20px; }
+
+    .header { text-align: center; margin-bottom: 48px; }
+    .header-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--teal); margin-bottom: 12px; }
+    .header h1 { font-size: 36px; font-weight: 700; margin-bottom: 10px; line-height: 1.2; }
+    .header h1 span { color: var(--teal); }
+    .header p { font-size: 15px; color: var(--muted); max-width: 500px; margin: 0 auto; line-height: 1.6; }
+    .mystery-badge { display: inline-flex; align-items: center; gap: 6px; background: #7C6AF715; border: 1px solid #7C6AF733; border-radius: 20px; padding: 5px 14px; font-size: 11px; color: var(--accent2); margin-top: 12px; font-weight: 600; }
+
+    .main { max-width: 700px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+    .card-label { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; }
+
+    .api-row { display: flex; gap: 10px; }
+    .api-input { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 13px; font-family: 'JetBrains Mono', monospace; color: var(--text); outline: none; transition: border-color .2s; }
+    .api-input:focus { border-color: var(--accent); }
+    .api-input::placeholder { color: var(--muted); }
+    .toggle-btn { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; color: var(--muted); font-size: 13px; cursor: pointer; font-family: 'Inter', sans-serif; transition: all .2s; }
+    .toggle-btn:hover { border-color: var(--accent); color: var(--text); }
+
+    .question-input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 14px; font-size: 14px; font-family: 'Inter', sans-serif; color: var(--text); resize: vertical; min-height: 120px; outline: none; transition: border-color .2s; line-height: 1.6; }
+    .question-input:focus { border-color: var(--teal); }
+    .question-input::placeholder { color: var(--muted); }
+
+    .examples { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+    .example-btn { font-size: 11px; padding: 5px 12px; border-radius: 20px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; transition: all .15s; font-family: 'Inter', sans-serif; }
+    .example-btn:hover { border-color: var(--teal); color: var(--teal); }
+
+    .ask-btn { width: 100%; padding: 16px; background: var(--teal); color: #0D0D0D; border: none; border-radius: var(--radius); font-size: 16px; font-weight: 700; font-family: 'Inter', sans-serif; cursor: pointer; transition: all .2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .ask-btn:hover { background: #05C08E; transform: translateY(-1px); }
+    .ask-btn:disabled { background: var(--surface2); color: var(--muted); cursor: not-allowed; transform: none; }
+    .spinner { width: 18px; height: 18px; border: 2px solid rgba(0,0,0,.3); border-top-color: #0D0D0D; border-radius: 50%; animation: spin .7s linear infinite; display: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-box { display: none; background: #3A1A1A; border: 1px solid #EF444444; border-radius: var(--radius); padding: 16px; font-size: 13px; color: #EF4444; line-height: 1.6; }
+
+    /* Loading mystery animation */
+    .loading-box { display: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 32px; text-align: center; }
+    .loading-mystery { font-size: 40px; animation: pulse 1s ease-in-out infinite; margin-bottom: 16px; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .loading-text { font-size: 14px; color: var(--muted); line-height: 1.8; }
+    .loading-text strong { color: var(--accent2); }
+    .loading-dots { display: inline-flex; gap: 4px; margin-top: 12px; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); animation: bounce 1.2s ease-in-out infinite; }
+    .dot:nth-child(2) { animation-delay: .2s; }
+    .dot:nth-child(3) { animation-delay: .4s; }
+    @keyframes bounce { 0%,100% { transform: translateY(0); opacity: .4; } 50% { transform: translateY(-6px); opacity: 1; } }
+
+    /* Result */
+    .result-section { display: none; }
+
+    /* Big reveal card */
+    .reveal-card { border-radius: var(--radius); padding: 32px; text-align: center; margin-bottom: 20px; border: 2px solid; }
+    .reveal-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 12px; }
+    .reveal-icon { font-size: 52px; margin-bottom: 12px; }
+    .reveal-name { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+    .reveal-company { font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+    .reveal-country { font-size: 13px; color: var(--accent2); margin-bottom: 16px; }
+    .reveal-model-id { font-size: 11px; font-family: 'JetBrains Mono', monospace; background: var(--surface2); color: var(--accent2); padding: 6px 14px; border-radius: 20px; display: inline-block; border: 1px solid var(--border); margin-bottom: 12px; }
+    .reveal-time { font-size: 13px; color: var(--muted); }
+    .reveal-time span { color: var(--teal); font-weight: 600; }
+
+    /* Answer box */
+    .answer-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; margin-bottom: 16px; }
+    .answer-label { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+    .answer-text { font-size: 14px; color: var(--text); line-height: 1.8; }
+
+    /* All models tried */
+    .models-tried { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    .models-tried-label { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; }
+    .models-tried-grid { display: flex; flex-direction: column; gap: 8px; }
+    .model-tried-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: var(--surface2); border: 1px solid var(--border); }
+    .model-tried-item.winner { border-color: var(--teal); background: #06D6A010; }
+    .model-tried-icon { font-size: 18px; flex-shrink: 0; }
+    .model-tried-info { flex: 1; }
+    .model-tried-name { font-size: 12px; font-weight: 600; }
+    .model-tried-meta { font-size: 10px; color: var(--muted); margin-top: 1px; }
+    .model-tried-status { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; flex-shrink: 0; }
+    .status-winner { background: #06D6A015; color: var(--teal); border: 1px solid #06D6A033; }
+    .status-answered { background: #22C55E15; color: #22C55E; border: 1px solid #22C55E33; }
+    .status-failed { background: #EF444415; color: #EF4444; border: 1px solid #EF444433; }
+    .model-tried-time { font-size: 10px; color: var(--muted); font-family: 'JetBrains Mono', monospace; flex-shrink: 0; margin-right: 4px; }
+
+    .reset-btn { width: 100%; padding: 10px; background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: var(--radius); font-size: 13px; font-family: 'Inter', sans-serif; cursor: pointer; transition: all .2s; }
+    .reset-btn:hover { border-color: var(--teal); color: var(--text); }
+
+    .footer { text-align: center; margin-top: 48px; font-size: 12px; color: var(--muted); }
+    .footer span { color: var(--teal); }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <p class="header-eyebrow">Open Source AI Mystery Tool</p>
+    <h1>Which <span>AI</span> Answered?</h1>
+    <p>Ask any question. We secretly test it against 10 open source AI models. Then we reveal EXACTLY which AI answered you!</p>
+    <div class="mystery-badge">🤫 10 open source models · You won't know until the answer arrives!</div>
+  </div>
+
+  <div class="main">
+
+    <!-- Step 1: API Key -->
+    <div class="card">
+      <p class="card-label">🔑 Step 1 — Enter your OpenRouter API key</p>
+      <div class="api-row">
+        <input type="password" class="api-input" id="apiKey" placeholder="sk-or-v1-..."/>
+        <button class="toggle-btn" onclick="toggleKey()">Show</button>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:8px;">🔒 Never stored · <span style="color:var(--accent2)">Get free key at openrouter.ai</span></p>
+    </div>
+
+    <!-- Step 2: Question -->
+    <div class="card">
+      <p class="card-label">💬 Step 2 — Ask anything</p>
+      <textarea class="question-input" id="questionInput"
+        placeholder="Type your question here...&#10;&#10;We'll secretly ask 10 open source AI models and show you which one answered!"></textarea>
+      <div class="examples">
+        <span style="font-size:11px;color:var(--muted);">Quick try:</span>
+        <button class="example-btn" onclick="loadExample('pe')">Prompt engineering?</button>
+        <button class="example-btn" onclick="loadExample('ai')">Explain AI simply</button>
+        <button class="example-btn" onclick="loadExample('india')">AI future in India</button>
+        <button class="example-btn" onclick="loadExample('career')">Tips for AI job</button>
+        <button class="example-btn" onclick="loadExample('code')">Python hello world</button>
+      </div>
+    </div>
+
+    <!-- Step 3: Ask -->
+    <button class="ask-btn" id="askBtn" onclick="askMystery()">
+      <div class="spinner" id="spinner"></div>
+      <span id="btnText">🔍 Find out which AI answers!</span>
+    </button>
+
+    <button class="reset-btn" onclick="resetAll()">↺ Ask another question</button>
+
+    <div class="error-box" id="errorBox"></div>
+
+    <!-- Loading mystery -->
+    <div class="loading-box" id="loadingBox">
+      <div class="loading-mystery">🤫</div>
+      <div class="loading-text">
+        <strong>Secretly testing 10 open source AI models...</strong><br>
+        Llama · Gemma · Qwen · Phi · Mistral · NVIDIA · and more!<br>
+        <span style="font-size:12px">You won't know which one answered until it's done!</span>
+      </div>
+      <div class="loading-dots">
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+      </div>
+    </div>
+
+    <!-- Result -->
+    <div class="result-section" id="resultSection">
+
+      <!-- Big reveal -->
+      <div class="reveal-card" id="revealCard">
+        <p class="reveal-label">🏆 This question was answered by...</p>
+        <div class="reveal-icon" id="revealIcon">🦙</div>
+        <p class="reveal-name" id="revealName">—</p>
+        <p class="reveal-company" id="revealCompany">—</p>
+        <p class="reveal-country" id="revealCountry">—</p>
+        <div class="reveal-model-id" id="revealModelId">—</div><br>
+        <p class="reveal-time" id="revealTime">—</p>
+      </div>
+
+      <!-- The answer -->
+      <div class="answer-card">
+        <p class="answer-label">💬 Here is the answer</p>
+        <p class="answer-text" id="answerText">—</p>
+      </div>
+
+      <!-- All models tried -->
+      <div class="models-tried">
+        <p class="models-tried-label">🤖 All 10 open source models that were secretly tested</p>
+        <div class="models-tried-grid" id="modelsTried"></div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <div class="footer">
+    Built by <span>Suma Grace</span> — Prompt Engineer & AI Developer 🤟<br>
+    <span style="color:var(--muted)">10 Open Source AI Models · Powered by OpenRouter API</span>
+  </div>
+
+  <script>
+    // Top 10 open source models — hidden from user!
+    const TOP_10_MODELS = [
+      { id: 'meta-llama/llama-3.1-8b-instruct',              name: 'Llama 3.1 8B',     company: 'Meta',       country: '🇺🇸 USA',    icon: '🦙', rank: 1 },
+      { id: 'meta-llama/llama-3.3-70b-instruct:free',        name: 'Llama 3.3 70B',    company: 'Meta',       country: '🇺🇸 USA',    icon: '🦙', rank: 2 },
+      { id: 'google/gemma-3-12b-it:free',                    name: 'Gemma 3 12B',      company: 'Google',     country: '🇺🇸 USA',    icon: '💎', rank: 3 },
+      { id: 'qwen/qwen3-8b:free',                            name: 'Qwen 3 8B',        company: 'Alibaba',    country: '🇨🇳 China',  icon: '🔶', rank: 4 },
+      { id: 'microsoft/phi-3-mini-128k-instruct:free',       name: 'Phi-3 Mini',       company: 'Microsoft',  country: '🇺🇸 USA',    icon: '🔷', rank: 5 },
+      { id: 'nvidia/nemotron-3-ultra-550b-a55b:free',        name: 'Nemotron Ultra',   company: 'NVIDIA',     country: '🇺🇸 USA',    icon: '⚡', rank: 6 },
+      { id: 'qwen/qwen3-235b-a22b:free',                     name: 'Qwen 3 235B',      company: 'Alibaba',    country: '🇨🇳 China',  icon: '🔶', rank: 7 },
+      { id: 'mistralai/mistral-small-3.2-24b-instruct:free', name: 'Mistral Small',    company: 'Mistral AI', country: '🇫🇷 France', icon: '💨', rank: 8 },
+      { id: 'google/gemma-2-9b-it:free',                     name: 'Gemma 2 9B',       company: 'Google',     country: '🇺🇸 USA',    icon: '💎', rank: 9 },
+      { id: 'openrouter/cypher-alpha:free',                  name: 'Cypher Alpha',     company: 'OpenRouter', country: '🌐 Global',  icon: '🌐', rank: 10 },
+    ];
+
+    const MODEL_COLORS = {
+      'Meta':       { bg: '#1a2a1a', border: '#22C55E', text: '#22C55E' },
+      'Google':     { bg: '#1a2a2a', border: '#06D6A0', text: '#06D6A0' },
+      'Alibaba':    { bg: '#2a1a1a', border: '#F97316', text: '#F97316' },
+      'Microsoft':  { bg: '#1a1a2a', border: '#60A5FA', text: '#60A5FA' },
+      'NVIDIA':     { bg: '#1a2a1a', border: '#76B900', text: '#76B900' },
+      'Mistral AI': { bg: '#1a1a2a', border: '#A89EFB', text: '#A89EFB' },
+      'OpenRouter': { bg: '#1a1a2a', border: '#A89EFB', text: '#A89EFB' },
+    };
+
+    const examples = {
+      pe:     'What is prompt engineering and why is it important in 2026?',
+      ai:     'Explain artificial intelligence in simple words a 10 year old can understand',
+      india:  'What is the future of artificial intelligence in India by 2030?',
+      career: 'Give me 5 practical tips for a fresher to get their first AI job in India',
+      code:   'Write a simple Python function that prints Hello World and explain it'
+    };
+
+    function loadExample(type) {
+      document.getElementById('questionInput').value = examples[type];
+    }
+
+    function toggleKey() {
+      const input = document.getElementById('apiKey');
+      input.type = input.type === 'password' ? 'text' : 'password';
+      event.target.textContent = input.type === 'password' ? 'Show' : 'Hide';
+    }
+
+    async function tryModel(apiKey, question, model) {
+      const start = Date.now();
+      try {
+        const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + apiKey,
+            'HTTP-Referer': 'http://localhost:5500',
+            'X-Title': 'Which AI Answered'
+          },
+          body: JSON.stringify({
+            model: model.id,
+            messages: [
+              { role: 'system', content: 'You are a helpful open source AI assistant. Answer clearly and helpfully.' },
+              { role: 'user', content: question }
+            ],
+            max_tokens: 400,
+            temperature: 0.7
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || 'HTTP ' + res.status);
+        return {
+          success: true,
+          answer: data.choices?.[0]?.message?.content || 'No response',
+          time: ((Date.now() - start) / 1000).toFixed(1),
+          tokens: data.usage?.total_tokens || 'N/A',
+          model
+        };
+      } catch (err) {
+        return { success: false, answer: err.message, time: ((Date.now() - start) / 1000).toFixed(1), tokens: 0, model };
+      }
+    }
+
+    async function askMystery() {
+      const apiKey = document.getElementById('apiKey').value.trim();
+      const question = document.getElementById('questionInput').value.trim();
+
+      if (!apiKey) { showError('Please enter your OpenRouter API key first!'); return; }
+      if (!question) { showError('Please type a question!'); return; }
+
+      // UI
+      const btn = document.getElementById('askBtn');
+      btn.disabled = true;
+      document.getElementById('spinner').style.display = 'block';
+      document.getElementById('btnText').textContent = 'Finding the best AI for you...';
+      document.getElementById('errorBox').style.display = 'none';
+      document.getElementById('resultSection').style.display = 'none';
+      document.getElementById('loadingBox').style.display = 'block';
+
+      // Try all 10 models — find first successful one
+      // Then continue getting others in background
+      const results = [];
+      let winner = null;
+
+      for (let i = 0; i < TOP_10_MODELS.length; i++) {
+        const result = await tryModel(apiKey, question, TOP_10_MODELS[i]);
+        results.push(result);
+
+        // First success = winner!
+        if (result.success && !winner) {
+          winner = result;
+        }
+      }
+
+      document.getElementById('loadingBox').style.display = 'none';
+
+      if (!winner) {
+        showError('All 10 models failed! Make sure you are using Live Server and your API key has credits at openrouter.ai');
+        btn.disabled = false;
+        document.getElementById('spinner').style.display = 'none';
+        document.getElementById('btnText').textContent = '🔍 Find out which AI answers!';
+        return;
+      }
+
+      displayResult(winner, results);
+      btn.disabled = false;
+      document.getElementById('spinner').style.display = 'none';
+      document.getElementById('btnText').textContent = '🔍 Find out which AI answers!';
+    }
+
+    function displayResult(winner, allResults) {
+      const c = MODEL_COLORS[winner.model.company] || { bg: '#1a1a2a', border: '#A89EFB', text: '#A89EFB' };
+
+      // Big reveal
+      const revealCard = document.getElementById('revealCard');
+      revealCard.style.background = c.bg;
+      revealCard.style.borderColor = c.border;
+
+      document.getElementById('revealIcon').textContent = winner.model.icon;
+      document.getElementById('revealName').textContent = winner.model.name;
+      document.getElementById('revealName').style.color = c.text;
+      document.getElementById('revealCompany').textContent = 'by ' + winner.model.company;
+      document.getElementById('revealCountry').textContent = '';
+      document.getElementById('revealModelId').textContent = winner.model.id;
+      document.getElementById('revealTime').innerHTML = 'Responded in <span>' + winner.time + ' seconds</span> · Used <span>' + winner.tokens + ' tokens</span>';
+
+      // Answer
+      document.getElementById('answerText').textContent = winner.answer;
+
+      // All models tried
+      const grid = document.getElementById('modelsTried');
+      grid.innerHTML = '';
+
+      allResults.forEach(result => {
+        const isWinner = result.model.id === winner.model.id;
+        const item = document.createElement('div');
+        item.className = 'model-tried-item' + (isWinner ? ' winner' : '');
+
+        const statusClass = isWinner ? 'status-winner' : result.success ? 'status-answered' : 'status-failed';
+        const statusText = isWinner ? '⚡ Answered you!' : result.success ? '✅ Answered' : '❌ Failed';
+
+        item.innerHTML = `
+          <span class="model-tried-icon">${result.model.icon}</span>
+          <div class="model-tried-info">
+            <p class="model-tried-name" style="${isWinner ? 'color:var(--teal)' : ''}">#${result.model.rank} ${result.model.name}</p>
+            <p class="model-tried-meta">${result.model.company} · ${result.model.country}</p>
+          </div>
+          <span class="model-tried-time">${result.time}s</span>
+          <span class="model-tried-status ${statusClass}">${statusText}</span>
+        `;
+        grid.appendChild(item);
+      });
+
+      document.getElementById('resultSection').style.display = 'block';
+      document.getElementById('resultSection').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function resetAll() {
+      document.getElementById('questionInput').value = '';
+      document.getElementById('errorBox').style.display = 'none';
+      document.getElementById('resultSection').style.display = 'none';
+      document.getElementById('loadingBox').style.display = 'none';
+    }
+
+    function showError(msg) {
+      const box = document.getElementById('errorBox');
+      box.textContent = '⚠️ ' + msg;
+      box.style.display = 'block';
+      box.scrollIntoView({ behavior: 'smooth' });
+    }
+  </script>
+</body>
+</html>
